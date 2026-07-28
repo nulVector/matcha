@@ -9,8 +9,8 @@ interface UseMeOptions {
 export function useMe(options?: UseMeOptions) {
   return useQuery({
     queryKey: ["me"],
-    queryFn: async () => {
-      const res = await api.get("/users/me");
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/users/me", { signal });
       return res.data?.data ?? null;
     },
     enabled: options?.enabled ?? true,

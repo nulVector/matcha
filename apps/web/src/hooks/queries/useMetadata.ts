@@ -10,8 +10,8 @@ interface MetadataResponse {
 export function useMetadata() {
   return useQuery({
     queryKey: ["metadata"],
-    queryFn: async () => {
-      const { data } = await api.get<MetadataResponse>("/users/get-metadata");
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<MetadataResponse>("/users/get-metadata", { signal });
       return data.data;
     },
     staleTime: Infinity,

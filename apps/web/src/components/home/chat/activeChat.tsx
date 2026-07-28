@@ -52,9 +52,10 @@ export default function ActiveChatPage() {
     isFetchingNextPage,
   } = useInfiniteQuery({
     queryKey: ["messages", connectionId],
-    queryFn: async ({ pageParam }) => {
+    queryFn: async ({ pageParam, signal }) => {
       const res = await api.get(
         `/messages/${connectionId}?limit=50${pageParam ? `&cursor=${pageParam}` : ""}`,
+        { signal }
       );
       return res.data;
     },

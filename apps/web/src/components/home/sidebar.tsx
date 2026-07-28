@@ -94,8 +94,8 @@ export function Sidebar() {
 
   const { data: notifications } = useQuery({
     queryKey: ["notifications"],
-    queryFn: async () => {
-      const res = await api.get("/notifications");
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/notifications", { signal });
       return res.data.data;
     },
   });

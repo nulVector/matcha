@@ -26,8 +26,8 @@ export function RequestsPane() {
 
   const { data: notifications } = useQuery({
     queryKey: ["notifications"],
-    queryFn: async () => {
-      const res = await api.get("/notifications");
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/notifications", { signal });
       return res.data.data;
     },
   });
@@ -70,9 +70,10 @@ export function RequestsPane() {
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
     useInfiniteQuery({
       queryKey: ["requests", view],
-      queryFn: async ({ pageParam }) => {
+      queryFn: async ({ pageParam, signal }) => {
         const res = await api.get(
           `/users/me/requests?type=${view}&limit=20${pageParam ? `&cursor=${pageParam}` : ""}`,
+          { signal }
         );
         return res.data;
       },

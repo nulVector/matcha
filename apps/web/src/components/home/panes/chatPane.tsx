@@ -62,9 +62,10 @@ export function ChatPane() {
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
     useInfiniteQuery({
       queryKey: ["connections", view],
-      queryFn: async ({ pageParam }) => {
+      queryFn: async ({ pageParam, signal }) => {
         const res = await api.get(
           `/users/me/connections?status=${view}&limit=20${pageParam ? `&cursor=${pageParam}` : ""}`,
+          { signal }
         );
         return res.data;
       },
@@ -74,8 +75,8 @@ export function ChatPane() {
 
   const { data: unreadMap } = useQuery({
     queryKey: ["unreadCounts"],
-    queryFn: async () => {
-      const res = await api.get("/messages/unread");
+    queryFn: async ({ signal }) => {
+      const res = await api.get("/messages/unread", { signal });
       return res.data.data as Record<string, number>;
     },
     staleTime: 1000 * 60,

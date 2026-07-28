@@ -25,9 +25,10 @@ export function NewChatPanel({ isOpen, onClose }: NewChatPanelProps) {
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
     useInfiniteQuery({
       queryKey: ["friendsList"],
-      queryFn: async ({ pageParam }) => {
+      queryFn: async ({ pageParam, signal }) => {
         const res = await api.get(
           `/users/me/friends?limit=20${pageParam ? `&cursor=${pageParam}` : ""}`,
+          { signal }
         );
         return res.data;
       },

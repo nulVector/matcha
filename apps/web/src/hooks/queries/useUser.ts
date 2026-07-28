@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 export function useUser(username?: string, isEnabled: boolean = true) {
   return useQuery({
     queryKey: ["userProfile", username],
-    queryFn: async () => {
-      const res = await api.get(`/users/${username}`);
+    queryFn: async ({ signal }) => {
+      const res = await api.get(`/users/${username}`, { signal });
       return res.data.data;
     },
     enabled: !!username && isEnabled, 
