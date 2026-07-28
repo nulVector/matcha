@@ -46,6 +46,7 @@ const workerOptions: RedisOptions = {
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
   keepAlive: 10000,
+  connectTimeout: 5000,
   retryStrategy(times) {
     return Math.min(times * 50, 2000);
   },

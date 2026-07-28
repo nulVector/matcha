@@ -26,6 +26,8 @@ export function createRedisClient(connectionString: string, type: RedisClientTyp
     maxRetriesPerRequest: null,
     enableReadyCheck: type !== "PUBSUB_SUB",
     keepAlive: 10000,
+    connectTimeout: 5000,
+    commandTimeout: 2000,
     retryStrategy(times) {
       return Math.min(times * 50, 2000);
     },
