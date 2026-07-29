@@ -30,7 +30,7 @@ services:
     container_name: matcha-redis
     restart: always
     environment:
-      - "REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --maxmemory 4gb --maxmemory-policy noeviction"
+      - "REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --maxmemory 4gb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec --save 60 1000"
     volumes:
       - redis_prod_data:/data
     healthcheck:
@@ -75,6 +75,12 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     deploy:
       resources:
         limits:
@@ -97,6 +103,12 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     deploy:
       resources:
         limits:
@@ -119,6 +131,12 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     deploy:
       resources:
         limits:
@@ -138,8 +156,16 @@ services:
     restart: always
     env_file: .env
     depends_on:
-      - api
-      - socket
+      api:
+        condition: service_healthy
+      socket:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000').then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     deploy:
       resources:
         limits:
@@ -249,10 +275,14 @@ services:
     command: tunnel --no-autoupdate run
     env_file: .env
     depends_on:
-      - web
-      - api
-      - socket
-      - grafana
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      socket:
+        condition: service_healthy
+      grafana:
+        condition: service_started
     deploy:
       resources:
         limits:
