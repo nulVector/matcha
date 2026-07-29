@@ -5,15 +5,15 @@ import { getDeterministicIds } from "@matcha/shared";
 export class UserConnectionManager {
   constructor (private redis:Redis) {}
 
-  async mapSocket(userId:string,socketId:string){
+  async mapSocket(userProfileId:string,socketId:string){
     const tx = this.redis.multi();
-    tx.sadd(`user:sockets:${userId}`,socketId);
-    tx.set(`socket:${socketId}`,userId, "EX", 60 * 60 * 24);
-    tx.set(`user:status:${userId}`,"1", "EX", 90);
+    tx.sadd(`user:sockets:${userProfileId}`,socketId);
+    tx.set(`socket:${socketId}`,userProfileId, "EX", 60 * 60 * 24);
+    tx.set(`user:status:${userProfileId}`,"1", "EX", 90);
     await tx.exec();
   }
-  async getUserSockets(userId:string){
-    return await this.redis.smembers(`user:sockets:${userId}`);
+  async getUserSockets(userProfileId:string){
+    return await this.redis.smembers(`user:sockets:${userProfileId}`);
   }
   async removeSocket(socketId: string): Promise<number> {
     const key = `socket:${socketId}`;
@@ -25,19 +25,19 @@ export class UserConnectionManager {
     );
     return count as number;
   }
-  async countSockets(userId:string){
-    return await this.redis.scard(`user:sockets:${userId}`);
+  async countSockets(userProfileId:string){
+    return await this.redis.scard(`user:sockets:${userProfileId}`);
   }
-  async setUserStatus(userId: string) {
-    await this.redis.set(`user:status:${userId}`, Date.now().toString(), "EX", 90);
+  async setUserStatus(userProfileId: string) {
+    await this.redis.set(`user:status:${userProfileId}`, Date.now().toString(), "EX", 90);
   }
-  async checkUserStatus(userId: string): Promise<boolean> {
-    const exists = await this.redis.exists(`user:status:${userId}`);
+  async checkUserStatus(userProfileId: string): Promise<boolean> {
+    const exists = await this.redis.exists(`user:status:${userProfileId}`);
     return exists === 1;
   }
-  async validateAndUpdatePresence(userId: string, sessionId: string, profileId:string){
+  async validateAndUpdatePresence(userId: string, sessionId: string, userProfileId:string){
     const sessionKey = `session:${userId}:${sessionId}`;
-    const presenceKey = `user:status:${profileId}`;
+    const presenceKey = `user:status:${userProfileId}`;
     const result = await this.redis.eval(
       VALIDATE_AND_UPDATE_PRESENCE_SCRIPT,
       2,

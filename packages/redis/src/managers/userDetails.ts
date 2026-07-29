@@ -16,8 +16,8 @@ export class UserDetailManager {
     }
     return result as Partial<UserProfile>;
   }
-  async cacheProfile(userId:string,profile:Partial<UserProfile>){
-    const key = `user:profile:${userId}`;
+  async cacheProfile(userProfileId:string,profile:Partial<UserProfile>){
+    const key = `user:profile:${userProfileId}`;
     const dataToStore: Record<string, string> = {};
     for (const [k, v] of Object.entries(profile)) {
       if (v === undefined || v === null) continue;
@@ -34,16 +34,16 @@ export class UserDetailManager {
       await tx.exec();
     }
   }
-  async getProfile(userId:string): Promise<Partial<UserProfile>|  null> {
-    const data = await this.redis.hgetall(`user:profile:${userId}`);
+  async getProfile(userProfileId:string): Promise<Partial<UserProfile>|  null> {
+    const data = await this.redis.hgetall(`user:profile:${userProfileId}`);
     if (!data || Object.keys(data).length === 0 || !data.username) return null;
     return this.deserializeProfile(data);
   }
-  async updateProfileFields(userId:string,fields:Partial<UserProfile>) {
-    await this.cacheProfile(userId, fields);
+  async updateProfileFields(userProfileId:string,fields:Partial<UserProfile>) {
+    await this.cacheProfile(userProfileId, fields);
   }
-  async getProfileFields(userId:string,fields:string[]){
-    const values = await this.redis.hmget(`user:profile:${userId}`,...fields);
+  async getProfileFields(userProfileId:string,fields:string[]){
+    const values = await this.redis.hmget(`user:profile:${userProfileId}`,...fields);
     if (values.every(val => val === null)) return {};
     const rawData: Record<string, string> = {};
     fields.forEach((field, index) => {
@@ -53,8 +53,8 @@ export class UserDetailManager {
     });
     return this.deserializeProfile(rawData);
   }
-  async invalidateProfile(userId:string){
-    await this.redis.del(`user:profile:${userId}`)
+  async invalidateProfile(userProfileId:string){
+    await this.redis.del(`user:profile:${userProfileId}`)
   }
   async getManyProfiles(
     ids: string[], 

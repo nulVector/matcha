@@ -5,14 +5,14 @@ import { CachedMessage } from "@matcha/shared";
 export class ChatManager {
   constructor (private redis:Redis, private pubRedis:Redis) {}
 
-  async setActiveChat(userId:string,connectionId:string){
-    await this.redis.set(`user:${userId}:activeChat`,connectionId,"EX",60 * 60);
+  async setActiveChat(userProfileId:string,connectionId:string){
+    await this.redis.set(`user:${userProfileId}:activeChat`,connectionId,"EX",60 * 60);
   }
-  async removeActiveChat(userId:string){
-    await this.redis.del(`user:${userId}:activeChat`)
+  async removeActiveChat(userProfileId:string){
+    await this.redis.del(`user:${userProfileId}:activeChat`)
   }
-  async getActiveChat(userId:string){
-    return await this.redis.get(`user:${userId}:activeChat`);
+  async getActiveChat(userProfileId:string){
+    return await this.redis.get(`user:${userProfileId}:activeChat`);
   }
   async processNewMessage(
     connectionId: string, 
@@ -70,8 +70,8 @@ export class ChatManager {
     const deletedCount = await this.redis.del(key);
     return deletedCount === 1;
   }
-  async seedUnreadCount(userId:string,unreadData:UnreadCountData[]){
-    const key = `user:unread:${userId}`;
+  async seedUnreadCount(userProfileId:string,unreadData:UnreadCountData[]){
+    const key = `user:unread:${userProfileId}`;
     const tx = this.redis.multi();
     tx.del(key); 
     if (unreadData.length > 0) {
@@ -82,23 +82,23 @@ export class ChatManager {
     }
     await tx.exec();
   }
-  async getUnread(userId:string){
-    const rawMap = await this.redis.hgetall(`user:unread:${userId}`);
+  async getUnread(userProfileId:string){
+    const rawMap = await this.redis.hgetall(`user:unread:${userProfileId}`);
     const parsedMap: Record<string, number> = {};
     for (const [connId, countStr] of Object.entries(rawMap)) {
       parsedMap[connId] = parseInt(countStr, 10);
     }
     return parsedMap;
   }
-  async setUnreadHydrateflag(userId:string) {
-    await this.redis.set(`user:unread:hydrated:${userId}`, "1", "EX", 60 * 60 * 24);
+  async setUnreadHydrateflag(userProfileId:string) {
+    await this.redis.set(`user:unread:hydrated:${userProfileId}`, "1", "EX", 60 * 60 * 24);
   }
-  async isUnreadHydrated(userId:string) {
-    const exists = await this.redis.exists(`user:unread:hydrated:${userId}`);
+  async isUnreadHydrated(userProfileId:string) {
+    const exists = await this.redis.exists(`user:unread:hydrated:${userProfileId}`);
     return exists === 1
   }
-  async resetUnread(userId:string,connectionId:string){
-    await this.redis.hdel(`user:unread:${userId}`,connectionId);
+  async resetUnread(userProfileId:string,connectionId:string){
+    await this.redis.hdel(`user:unread:${userProfileId}`,connectionId);
   }
   async getMessageBufferBatch(batchSize: number): Promise<CachedMessage[]> {
     const rawMessages = await this.redis.lrange("buffer:messages", 0, batchSize - 1);
@@ -107,13 +107,13 @@ export class ChatManager {
   async trimMessageBufferBatch(batchSize: number) {
     await this.redis.ltrim("buffer:messages", batchSize, -1);
   }
-  async bufferReadReceipt(connectionId: string, userId: string, messageId: string, traceId?: string) {
+  async bufferReadReceipt(connectionId: string, userProfileId: string, messageId: string, traceId?: string) {
     const payload = JSON.stringify({
       messageId,
       readAt: new Date().toISOString(),
       traceId
     });
-    await this.redis.hset("buffer:reads", `${connectionId}:${userId}`, payload);
+    await this.redis.hset("buffer:reads", `${connectionId}:${userProfileId}`, payload);
   }
   async extractReadReceiptBuffer(): Promise<Record<string, string> | null> {
     const tempKey = `buffer:reads:processing:${Date.now()}`;

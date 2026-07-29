@@ -64,8 +64,8 @@ export class MatchManager {
       }
     }
   }
-  async updateMatchProfile(userId:string,lat:number,long:number,interests:string[]){
-    const key = `user:profile:${userId}`;
+  async updateMatchProfile(userProfileId:string,lat:number,long:number,interests:string[]){
+    const key = `user:profile:${userProfileId}`;
     const vector = this.generateVector(interests);
     const geoString = `${long},${lat}`;
     const vectorBuffer = Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength);
@@ -79,12 +79,12 @@ export class MatchManager {
     tx.expire(key,60*60*24);
     await tx.exec();
   }
-  async addToQueue(userId:string){
+  async addToQueue(userProfileId:string){
     const tx = this.redis.multi();
-    tx.hset(`user:profile:${userId}`,'queueStatus',UserState.QUEUED);
-    tx.hset(`user:profile:${userId}`,'queuedAt', Date.now().toString());
-    tx.lrem(`match:queue`, 0, userId);
-    tx.lpush(`match:queue`,userId);
+    tx.hset(`user:profile:${userProfileId}`,'queueStatus',UserState.QUEUED);
+    tx.hset(`user:profile:${userProfileId}`,'queuedAt', Date.now().toString());
+    tx.lrem(`match:queue`, 0, userProfileId);
+    tx.lpush(`match:queue`,userProfileId);
     await tx.exec();
   }
   async popFromQueue(){
@@ -94,17 +94,17 @@ export class MatchManager {
     }
     return null;
   }
-  async leaveQueue(userId: string, targetStatus: UserState = UserState.IDLE) {
+  async leaveQueue(userProfileId: string, targetStatus: UserState = UserState.IDLE) {
     const tx = this.redis.multi();
-    tx.lrem(`match:queue`, 0, userId);
-    tx.hset(`user:profile:${userId}`,'queueStatus',targetStatus);
+    tx.lrem(`match:queue`, 0, userProfileId);
+    tx.hset(`user:profile:${userProfileId}`,'queueStatus',targetStatus);
     await tx.exec();
   }
   async getUsersInQueue() {
     return await this.redis.lrange(`match:queue`, 0, -1);
   }
-  async getSearcherProfile(userId: string) {
-    const key = `user:profile:${userId}`;
+  async getSearcherProfile(userProfileId: string) {
+    const key = `user:profile:${userProfileId}`;
     const [queueStatus, queuedAtStr, latStr, longStr] = await this.redis.hmget(
       key, 
       'queueStatus', 
@@ -152,11 +152,11 @@ export class MatchManager {
       return [];
     }
   }
-  async lockMatch(userA:string,userB:string){
-    const keyA = `user:profile:${userA}`;
-    const keyB = `user:profile:${userB}`;
-    const presAKey = `user:status:${userA}`;
-    const presBKey = `user:status:${userB}`;
+  async lockMatch(userProfileA:string,userProfileB:string){
+    const keyA = `user:profile:${userProfileA}`;
+    const keyB = `user:profile:${userProfileB}`;
+    const presAKey = `user:status:${userProfileA}`;
+    const presBKey = `user:status:${userProfileB}`;
     const queueKey = `match:queue`;
     try {
       await this.redis.watch(keyA,keyB);
@@ -178,11 +178,11 @@ export class MatchManager {
         await this.redis.unwatch();
         const tx = this.redis.multi();
         if (!isOnlineA) {
-          tx.lrem(queueKey, 0, userA);
+          tx.lrem(queueKey, 0, userProfileA);
           tx.hset(keyA, "queueStatus", UserState.IDLE);
         }
         if (!isOnlineB) {
-          tx.lrem(queueKey, 0, userB);
+          tx.lrem(queueKey, 0, userProfileB);
           tx.hset(keyB, "queueStatus", UserState.IDLE);
         }
         await tx.exec();
@@ -195,22 +195,22 @@ export class MatchManager {
       const tx = this.redis.multi();
       tx.hset(keyA,"queueStatus",UserState.MATCHED);
       tx.hset(keyB,"queueStatus",UserState.MATCHED);
-      tx.lrem(queueKey,0,userA);
-      tx.lrem(queueKey,0,userB);
+      tx.lrem(queueKey,0,userProfileA);
+      tx.lrem(queueKey,0,userProfileB);
       const execResult = await tx.exec();
       return execResult !== null;
     } catch (err: any) {
       await this.redis.unwatch();
-      logger.error({ err, userA, userB }, "LockMatch transaction failed");
+      logger.error({ err, userProfileA, userProfileB }, "LockMatch transaction failed");
       return false;
     }
   }
-  async cleanupMatch(userA: string, userB: string) {
+  async cleanupMatch(userProfileA: string, userProfileB: string) {
     const tx = this.redis.multi();
-    tx.hset(`user:profile:${userA}`, "queueStatus", UserState.QUEUED);
-    tx.hset(`user:profile:${userB}`, "queueStatus", UserState.QUEUED);
-    tx.lpush("match:queue", userA); 
-    tx.lpush("match:queue", userB);
+    tx.hset(`user:profile:${userProfileA}`, "queueStatus", UserState.QUEUED);
+    tx.hset(`user:profile:${userProfileB}`, "queueStatus", UserState.QUEUED);
+    tx.lpush("match:queue", userProfileA); 
+    tx.lpush("match:queue", userProfileB);
     await tx.exec();
   }
   async setMatchTimer(connectionId:string, timer:number) {
@@ -219,10 +219,10 @@ export class MatchManager {
   async clearMatchTimer(connectionId:string) {
     await this.redis.del(`match:timer:${connectionId}`)
   }
-  async recordMatchVotes(connectionId:string,userId:string,action:MatchAction) {
+  async recordMatchVotes(connectionId:string,userProfileId:string,action:MatchAction) {
     const key = `match:votes:${connectionId}:${action}`;
     const tx = this.redis.multi();
-    tx.hset(key,userId,"1");
+    tx.hset(key,userProfileId,"1");
     tx.expire(key, 60 * 30);
     tx.hlen(key);
     const result = await tx.exec();
