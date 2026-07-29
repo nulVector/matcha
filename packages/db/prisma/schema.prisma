@@ -113,6 +113,7 @@ model Connection {
   @@index([user1Id, user1ChatVisible])
   @@index([user2Id, user2ChatVisible])
   @@index([finalDeleteAt])
+  @@index([status, expiresAt])
 }
 
 model FriendRequest {

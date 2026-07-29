@@ -28,7 +28,7 @@ export const CronProducer = {
       {},
       {
         repeat: {
-          pattern: "* * * * *",
+          every: 10000,
         },
         jobId: `schedule-${JobName.ARCHIVE_EXPIRED_MATCHES}`,
       }
