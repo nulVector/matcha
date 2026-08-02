@@ -11,6 +11,10 @@ The Next.js UI connects to a horizontally scalable WebSocket layer backed by Red
 ## Architecture
 
 ```mermaid
+---
+config:
+  layout: elk
+---
 flowchart LR
   subgraph client["Client"]
     Browser["User Browser"]
@@ -24,7 +28,7 @@ flowchart LR
     Web["Next.js Web Server"]
     API["API Service (Express 5)"]
     Socket["Socket Service (ws)"]
-    Workers["Workers (BullMQ + Match Loop)"]
+    Workers["Workers\n(BullMQ, Match Loop, DLQ Monitor)"]
   end
 
   subgraph data["Data Layer"]
@@ -32,39 +36,33 @@ flowchart LR
     Redis[("Redis Stack\nHNSW + Bloom + PubSub")]
   end
 
+  subgraph external["External Services"]
+    Resend["Resend (Email API)"]
+  end
+
   subgraph obs["Observability"]
     Prom["Prometheus"]
     Grafana["Grafana"]
   end
 
-  %% Client to Edge
-  Browser -->|"HTTPS / WSS"| CF
-
-  %% Edge Routing
-  CF -->|"UI rendering"| Web
-  CF -->|"/api/v1/*"| API
-  CF -.->|"WebSocket upgrade"| Socket
-  CF -->|"Admin dashboards"| Grafana
-
-  %% Application to Data
-  API -->|"Reads/Writes (users, connections)"| Postgres
-  API -->|"FT.SEARCH KNN (matchmaking)\nSession cache, Bloom filters"| Redis
-  API ==>|"Enqueue job (email, match cleanup)"| Redis
-
-  Socket -->|"Publish/Subscribe chat_router"| Redis
-  Socket -->|"Session & Presence validation"| Redis
-  Socket -.->|"Handle dropped match / fallback"| Postgres
-
-  %% Workers
-  Redis ==>|"Dequeue Jobs / Continuous Polling"| Workers
-  Workers -->|"Send emails, match cron,\nbuffered DB writes"| Postgres
-  Workers -->|"Lock matches, publish system events"| Redis
-
-  %% Observability
-  API -->|"/metrics"| Prom
-  Socket -->|"/metrics"| Prom
-  Workers -->|"/metrics"| Prom
-  Prom -->|"Data Source"| Grafana
+  Browser -- HTTPS / WSS --> CF
+  CF -- UI Rendering --> Web
+  CF -- /api/v1/* --> API
+  CF -- WebSocket Upgrade --> Socket
+  CF -- Admin Dashboards --> Grafana
+  API -- Reads/Writes (auth, users, connections) --> Postgres
+  API -- Read Bloom, Session cache, Rate limits --> Redis
+  API == Enqueue jobs (emails, profile init) ==> Redis
+  Socket -- Pub/Sub (chat_router)\nBuffer Messages/Reads\nSession validation --> Redis
+  Socket -- Fallback match cleanup --> Postgres
+  Redis == Dequeue Jobs & Poll match queue ==> Workers
+  Workers -- Buffered writes (messages, receipts)\nCreate Connections (Matches)\nCron cleanups --> Postgres
+  Workers -- "FT.SEARCH KNN (matchmaking)\nUpdate Vectors & Bloom filters\nLock matches & publish events" --> Redis
+  Workers -- Dispatch transactional emails --> Resend
+  API -. /metrics .-> Prom
+  Socket -. /metrics .-> Prom
+  Workers -. /metrics .-> Prom
+  Prom -. Data Source .-> Grafana
 ```
 
 ## Tech stack
@@ -152,6 +150,6 @@ The monorepo shell (Turborepo config, pnpm workspaces, shared ESLint/TypeScript 
   - **Frontend UI:** Next.js 16 / React 19 architecture featuring Tailwind CSS 4, `shadcn/ui`, Zustand, and TanStack Query.
   - **Matchmaking & Real-time:** The HNSW vector generation + KNN search engine (with optimistic-lock pairing) and the custom WebSocket presence/chat layer.
   - **Async & Data:** All BullMQ producers/consumers and DLQ workflows, plus the complete Prisma schema and auth flows (local + Google OAuth, sliding sessions, JWTs).
-  - **Infrastructure:** Rate limiting, idempotency middleware, a full observability stack (Pino, Prometheus, custom Grafana dashboards, Bull Board UI), and a zero-downtime CI/CD deployment pipeline.
+  - **Infrastructure:** Rate limiting, idempotency middleware, a full observability stack (Pino, Prometheus, custom Grafana dashboards, Bull Board UI), and a CI/CD deployment pipeline.
   - **Tooling:** Artillery load test scenarios, Testcontainers integration suite, custom React Email templates, and the strict `@matcha/env` boot-time validator.
 - **Scaffolded/off-the-shelf:** The Turborepo/pnpm workspace foundation, Next.js / Tailwind CSS v4 project bootstrap, `shadcn/ui` component generation, plug-and-play observability containers (Prometheus, Grafana, Exporters), and standard ecosystem libraries utilized as intended (Zod, Prisma, BullMQ, Passport, Helmet, Pino).
