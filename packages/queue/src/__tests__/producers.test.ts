@@ -116,7 +116,7 @@ describe('Queue producers', () => {
       expect(byName[JobName.CLEANUP_ARCHIVE_CHATS]!.pattern).toBe('0 3 * * *');
 
       expect(byName[JobName.ARCHIVE_EXPIRED_MATCHES]).toBeDefined();
-      expect(byName[JobName.ARCHIVE_EXPIRED_MATCHES]!.pattern).toBe('* * * * *');
+      expect(byName[JobName.ARCHIVE_EXPIRED_MATCHES]!.every).toBe("10000");
     });
 
     it('forceCleanupNow / forceSweepNow / forceArchiveExpiredNow should each enqueue exactly one immediate job', async () => {
