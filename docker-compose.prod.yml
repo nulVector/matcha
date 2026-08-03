@@ -211,7 +211,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 256M
+          memory: 1G
     logging: *default-logging
     networks:
       - matcha_net
