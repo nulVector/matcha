@@ -183,10 +183,12 @@ services:
     env_file: .env
     environment:
       - PROMETHEUS_TOKEN=${PROMETHEUS_TOKEN}
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--enable-feature=envvar-expansion'
-      - '--storage.tsdb.retention.time=15d'
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        printf "%s" "$$PROMETHEUS_TOKEN" > /tmp/prom_token
+        exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.retention.time=15d
     deploy:
       resources:
         limits:
