@@ -47,9 +47,7 @@ services:
       - matcha_net
 
   migrate:
-    build:
-      context: .
-      dockerfile: apps/workers/Dockerfile
+    image: matcha-workers:latest
     container_name: matcha-migrate
     env_file: .env
     depends_on:
@@ -118,6 +116,7 @@ services:
       - matcha_net
 
   workers:
+    image: matcha-workers:latest
     build:
       context: .
       dockerfile: apps/workers/Dockerfile

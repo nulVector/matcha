@@ -1,5 +1,6 @@
 FROM node:20-slim AS base
 
+RUN apt-get update && apt-get upgrade -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 RUN npm install -g pnpm@9.0.0 turbo
 
 FROM base AS pruner
@@ -21,9 +22,8 @@ WORKDIR /app
 COPY --from=pruner /app/out/full/ .
 RUN turbo run build --filter=workers
 
-FROM node:20-slim AS runner
+FROM base AS runner
 
-RUN apt-get update && apt-get upgrade -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
 RUN rm -rf /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/npm && rm -f /usr/local/bin/npx
 
 WORKDIR /app
