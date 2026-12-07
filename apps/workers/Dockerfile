@@ -27,12 +27,11 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y openssl && rm -rf
 RUN rm -rf /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/npm && rm -f /usr/local/bin/npx
 
 WORKDIR /app
-
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/packages ./packages
-COPY --from=builder /app/apps/workers/node_modules ./apps/workers/node_modules
-COPY --from=builder /app/apps/workers/dist ./apps/workers/dist
-COPY --from=builder /app/apps/workers/package.json ./apps/workers/package.json
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node --from=builder /app/packages ./packages
+COPY --chown=node:node --from=builder /app/apps/workers/node_modules ./apps/workers/node_modules
+COPY --chown=node:node --from=builder /app/apps/workers/dist ./apps/workers/dist
+COPY --chown=node:node --from=builder /app/apps/workers/package.json ./apps/workers/package.json
 
 ENV NODE_ENV=production
 ENV NODE_OPTIONS="--max-old-space-size=1024"
