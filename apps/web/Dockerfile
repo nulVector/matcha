@@ -1,23 +1,32 @@
-FROM node:20-slim AS builder
+FROM node:20-slim AS base
 
-WORKDIR /app
 RUN npm install -g pnpm@9.0.0 turbo
 
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml turbo.json ./
-COPY apps/web/package.json ./apps/web/
-COPY packages/ ./packages/
+FROM base AS pruner
 
-RUN pnpm install --frozen-lockfile
+WORKDIR /app
+COPY . .
+RUN turbo prune web --docker
 
-COPY apps/web/ ./apps/web/
+FROM base AS installer
+
+WORKDIR /app
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+  pnpm install --frozen-lockfile
+
+FROM installer AS builder
+
+WORKDIR /app
+COPY --from=pruner /app/out/full/ .
 
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_WS_URL
-
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
 
-RUN npx turbo run build --filter=@matcha/prisma --filter=web
+RUN --mount=type=cache,id=nextjs,target=/app/apps/web/.next/cache \
+  turbo run build --filter=web
 
 FROM node:20-slim AS runner
 
@@ -27,13 +36,11 @@ RUN rm -rf /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/npm && rm -f 
 WORKDIR /app
 
 ENV NODE_ENV=production
+ENV NODE_OPTIONS="--max-old-space-size=512"
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
-COPY --from=builder /app/packages/shared/package.json ./packages/shared/package.json
-COPY --from=builder /app/packages/ui ./packages/ui
 COPY --from=builder /app/apps/web/public ./apps/web/public
 COPY --from=builder /app/apps/web/.next/standalone ./
 COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static

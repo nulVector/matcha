@@ -1,19 +1,25 @@
-FROM node:20-slim AS builder
+FROM node:20-slim AS base
 
-RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
 RUN npm install -g pnpm@9.0.0 turbo
 
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml turbo.json ./
-COPY apps/socket/package.json ./apps/socket/
-COPY packages/ ./packages/
+FROM base AS pruner
 
-RUN pnpm install --frozen-lockfile
+WORKDIR /app
+COPY . .
+RUN turbo prune socket --docker
 
-COPY apps/socket/ ./apps/socket/
+FROM base AS installer
 
-RUN npx turbo run build --filter=@matcha/prisma --filter=socket
+WORKDIR /app
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+  pnpm install --frozen-lockfile
+
+FROM installer AS builder
+
+WORKDIR /app
+COPY --from=pruner /app/out/full/ .
+RUN turbo run build --filter=socket
 
 FROM node:20-slim AS runner
 
@@ -29,7 +35,7 @@ COPY --from=builder /app/apps/socket/dist ./apps/socket/dist
 COPY --from=builder /app/apps/socket/package.json ./apps/socket/package.json
 
 ENV NODE_ENV=production
-ENV NODE_OPTIONS="--max-old-space-size=2048"
+ENV NODE_OPTIONS="--max-old-space-size=768"
 EXPOSE 8080
 
 USER node

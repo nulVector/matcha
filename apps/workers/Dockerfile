@@ -1,23 +1,30 @@
-FROM node:20-slim AS builder
+FROM node:20-slim AS base
 
-RUN apt-get update && apt-get install -y python3 make g++ && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
 RUN npm install -g pnpm@9.0.0 turbo
 
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml turbo.json ./
-COPY apps/workers/package.json ./apps/workers/
-COPY packages/ ./packages/
+FROM base AS pruner
 
-RUN pnpm install --frozen-lockfile
+WORKDIR /app
+COPY . .
+RUN turbo prune workers --docker
 
-COPY apps/workers/ ./apps/workers/
+FROM base AS installer
 
-RUN npx turbo run build --filter=@matcha/prisma --filter=workers
+WORKDIR /app
+COPY --from=pruner /app/out/json/ .
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+  pnpm install --frozen-lockfile
+
+FROM installer AS builder
+
+WORKDIR /app
+COPY --from=pruner /app/out/full/ .
+RUN turbo run build --filter=workers
 
 FROM node:20-slim AS runner
 
 RUN apt-get update && apt-get upgrade -y && apt-get install -y openssl && rm -rf /var/lib/apt/lists/*
+RUN rm -rf /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/npm && rm -f /usr/local/bin/npx
 
 WORKDIR /app
 
@@ -28,8 +35,7 @@ COPY --from=builder /app/apps/workers/dist ./apps/workers/dist
 COPY --from=builder /app/apps/workers/package.json ./apps/workers/package.json
 
 ENV NODE_ENV=production
-ENV NODE_OPTIONS="--max-old-space-size=2048"
+ENV NODE_OPTIONS="--max-old-space-size=1024"
 
 USER node
-
 CMD ["node", "apps/workers/dist/index.js"]

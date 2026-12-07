@@ -20,7 +20,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2G
+          memory: 1.5G
     logging: *default-logging
     networks:
       - matcha_net
@@ -30,7 +30,7 @@ services:
     container_name: matcha-redis
     restart: always
     environment:
-      - "REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --maxmemory 4gb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec --save 60 1000"
+      - "REDIS_ARGS=--requirepass ${REDIS_PASSWORD} --maxmemory 2gb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec --save 60 1000"
     volumes:
       - redis_prod_data:/data
     healthcheck:
@@ -41,7 +41,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 4.5G
+          memory: 2.5G
     logging: *default-logging
     networks:
       - matcha_net
@@ -55,7 +55,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: ["sh", "-c", "cd packages/db && npx prisma migrate deploy && node dist/prisma/seed.js"]
+    command: ["sh", "-c", "cd /app/packages/db && ./node_modules/.bin/prisma migrate deploy && node dist/prisma/seed.js"]
     networks:
       - matcha_net
     restart: "no"
@@ -84,7 +84,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1.5G
+          memory: 1G
     logging: *default-logging
     networks:
       - matcha_net
@@ -112,7 +112,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2G
+          memory: 1G
     logging: *default-logging
     networks:
       - matcha_net
@@ -140,7 +140,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2G
+          memory: 1.5G
     logging: *default-logging
     networks:
       - matcha_net
@@ -169,7 +169,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 768M
     logging: *default-logging
     networks:
       - matcha_net
@@ -215,7 +215,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 1G
+          memory: 512M
     logging: *default-logging
     networks:
       - matcha_net
