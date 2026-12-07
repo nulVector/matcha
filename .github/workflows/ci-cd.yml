@@ -6,10 +6,13 @@ on:
   pull_request:
     branches: [main]
 
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+
 jobs:
   lint-and-typecheck:
     name: Lint & Type Check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
     steps:
@@ -49,7 +52,7 @@ jobs:
 
   test:
     name: Unit & Integration Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
       JWT_SECRET: "dummy_test_secret"
@@ -101,7 +104,7 @@ jobs:
 
   docker-dry-run:
     name: Build ${{ matrix.app }} image
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         app: [api, socket, workers, web]
@@ -128,7 +131,7 @@ jobs:
     name: Deploy to Production
     needs: [lint-and-typecheck, test, docker-dry-run] 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout Code
